@@ -4,6 +4,7 @@ import { getNode } from './utils';
 import { SwalOptions } from './options';
 import { CANCEL_KEY } from './options/buttons';
 
+
 import CLASS_NAMES from './class-list';
 const { MODAL, BUTTON, OVERLAY } = CLASS_NAMES;
 
@@ -21,7 +22,10 @@ const onKeyUp = (e: KeyboardEvent):void => {
   if (!state.isOpen) return;
 
   switch (e.key) {
-    case "Escape": return onAction(CANCEL_KEY);
+    case "Escape":
+       /* remove focus listener */
+      removeFocusListener(); 
+      return onAction(CANCEL_KEY); 
   }
 };
 
@@ -46,15 +50,18 @@ const onKeyDownFirstButton = (e: KeyboardEvent): void => {
  * Set default focus on Confirm-button
  */
 const setFirstButtonFocus = (): void => {
+
   const button:HTMLElement = getNode(BUTTON);
 
   if (button) {
     button.tabIndex = 0;
     button.focus();
   }
+
 };
 
 const setLastButtonFocus = (): void => {
+
   const modal: HTMLElement = getNode(MODAL);
 
   const buttons: NodeListOf<Element> = modal.querySelectorAll(`.${BUTTON}`);
@@ -65,6 +72,7 @@ const setLastButtonFocus = (): void => {
   if (lastButton) {
     lastButton.focus();
   }
+
 };
 
 const setTabbingForLastButton = (buttons: NodeListOf<Element>): void => {
@@ -81,6 +89,7 @@ const setTabbingForFirstButton = (buttons: NodeListOf<Element>): void => {
 };
 
 const setButtonTabbing = (): void => {
+
   const modal: HTMLElement = getNode(MODAL);
 
   const buttons: NodeListOf<Element> = modal.querySelectorAll(`.${BUTTON}`);
@@ -89,15 +98,19 @@ const setButtonTabbing = (): void => {
 
   setTabbingForLastButton(buttons);
   setTabbingForFirstButton(buttons);
+
 };
 
 const onOutsideClick = (e: MouseEvent): void => {
+
   const overlay: HTMLElement = getNode(OVERLAY);
 
   // Don't trigger for children:
   if (overlay !== e.target) return;
-
+   /* remove focus listener */
+  removeFocusListener();
   return onAction(CANCEL_KEY);
+
 };
 
 const setClickOutside = (allow: boolean): void => {
@@ -117,12 +130,15 @@ const setTimer = (ms: number): void => {
 
   if (ms) {
     state.timer = window.setTimeout(() => {
+      /* remove focus listener */
+      removeFocusListener();
       return onAction(CANCEL_KEY);
     }, ms);
   }
 };
 
 const addEventListeners = (opts: SwalOptions):void => {
+
   if (opts.closeOnEsc) {
     document.addEventListener('keyup', onKeyUp);
   } else {
@@ -133,7 +149,7 @@ const addEventListeners = (opts: SwalOptions):void => {
    * dangerous by clicking enter
    */
   if (opts.dangerMode) {
-    setFirstButtonFocus();
+    setFirstButtonFocus();//https://github.com/t4t5/sweetalert/issues/668
   } else {
     setLastButtonFocus();
   }
@@ -141,6 +157,40 @@ const addEventListeners = (opts: SwalOptions):void => {
   setButtonTabbing();
   setClickOutside(opts.closeOnClickOutside);
   setTimer(opts.timer);
+
+  /* Add focus listener to re-focus on SweetAlert when window is focused */
+
+  addFocusListener();
+
 };
+
+/*
+  Focus handler to re-focus on SweetAlert when window is focused mentioned in the problem here:
+        -----> https://github.com/t4t5/sweetalert/issues/668
+*/
+
+let onFocusHandler: (() => void) | null = null;
+
+const addFocusListener = () => {
+  
+  if(!onFocusHandler) {
+    onFocusHandler = () => {
+      if (state.isOpen) {
+        setFirstButtonFocus();
+      }
+    };
+    window.addEventListener('focus', onFocusHandler);
+  }
+  
+}
+
+const removeFocusListener = () => {
+
+  if (onFocusHandler) {
+    window.removeEventListener('focus', onFocusHandler);
+    onFocusHandler = null;
+  };
+
+}
 
 export default addEventListeners;
